@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University Revenue Map</title>
+
+  <!-- React 18 via CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Fira Sans + Fira Code (UI/UX Pro Max recommendation) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─── RESET & BASE ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #F8FAFC;
+      color: #1E3A8A;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ─── SCROLLBAR ────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #DBEAFE; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #93C5FD; }
+
+    /* ─── ANIMATIONS ───────────────────────────────────────────── */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(32px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.6; }
+    }
+    @keyframes shimmer {
+      0%   { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .fade-in-up { animation: fadeInUp 0.35s cubic-bezier(0.4, 0, 0.2, 1) both; }
+    .fade-in   { animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) both; }
+    .slide-in  { animation: slideInRight 0.35s cubic-bezier(0.4, 0, 0.2, 1) both; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useCallback, useEffect, useMemo, useRef } = React;
+
+    // ═══════════════════════════════════════════════════════════
+    // DESIGN TOKENS (UI/UX Pro Max — Data-Dense Dashboard)
+    // ═══════════════════════════════════════════════════════════
+    const T = {
+      colors: {
+        primary: '#1E40AF',
+        onPrimary: '#FFFFFF',
+        secondary: '#3B82F6',
+        accent: '#D97706',
+        background: '#F8FAFC',
+        foreground: '#1E3A8A',
+        muted: '#E9EEF6',
+        mutedFg: '#64748B',
+        border: '#DBEAFE',
+        destructive: '#DC2626',
+        ring: '#1E40AF',
+        incomeBg: '#EFF6FF',
+        incomeBorder: '#BFDBFE',
+        incomeText: '#1E40AF',
+        multiplierBg: '#FEF3C7',
+        multiplierBorder: '#FDE68A',
+        multiplierText: '#92400E',
+        infrastructureBg: '#F0FDF4',
+        infrastructureBorder: '#BBF7D0',
+        infrastructureText: '#166534',
+        cardHover: '#DBEAFE',
+        overlayBg: 'rgba(2, 6, 23, 0.4)',
+      },
+      spacing: { xs: '4px', sm: '8px', md: '16px', lg: '24px', xl: '32px', xxl: '48px' },
+      radius: { sm: '6px', md: '10px', lg: '16px' },
+      shadow: {
+        sm: '0 1px 2px rgba(0,0,0,0.05)',
+        md: '0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06)',
+        lg: '0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)',
+        xl: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
+      },
+    };
+
+    // ═══════════════════════════════════════════════════════════
+    // DATA: ALL CATEGORIES & CARDS
+    // ═══════════════════════════════════════════════════════════
+    const CATEGORIES = [
+      {
+        id: 'income',
+        title: 'INCOME STREAMS',
+        subtitle: 'Direct money flowing into the university\'s P&L',
+        icon: '💰',
+        color: T.colors.incomeText,
+        bg: T.colors.incomeBg,
+        border: T.colors.incomeBorder,
+        cards: [
+          {
+            id: 'tuition',
+            title: 'Tuition',
+            description: 'Students pay to learn — the largest and most stable revenue stream',
+            magnitude: '50–80%',
+            margin: '20–40%',
+            aiPotential: 4,
+          },
+          {
+            id: 'research-grants',
+            title: 'Research Grants',
+            description: 'External bodies pay for research — overhead portion captured by university',
+            magnitude: '2–10%',
+            margin: '60–80%',
+            aiPotential: 5,
+          },
+          {
+            id: 'donations',
+            title: 'Donations & Endowment',
+            description: 'Donors give; endowment earns returns — wealth layer that compounds over decades',
+            magnitude: '0–30%',
+            margin: '90%+',
+            aiPotential: 2,
+          },
+          {
+            id: 'events',
+            title: 'Events & Executive Ed',
+            description: 'Conferences, bootcamps, exec programs, cultural festivals — high margin',
+            magnitude: '1–15%',
+            margin: '60–80%',
+            aiPotential: 4,
+          },
+          {
+            id: 'ip-licensing',
+            title: 'IP & Licensing',
+            description: 'Patents, curricula, software, trademarks licensed out — scalable',
+            magnitude: '0–2%',
+            margin: '80–95%',
+            aiPotential: 3,
+          },
+          {
+            id: 'real-estate',
+            title: 'Real Estate & Facilities',
+            description: 'Hostels, venue rental, parking, retail concessions — asset utilization',
+            magnitude: '1–5%',
+            margin: '30–50%',
+            aiPotential: 2,
+          },
+          {
+            id: 'government',
+            title: 'Government Funding',
+            description: 'Operational grants, scheme-based funding (NEP, RUSA) — public university lifeline',
+            magnitude: '0–80%',
+            margin: '10–25%',
+            aiPotential: 2,
+          },
+          {
+            id: 'other-revenue',
+            title: 'Other Revenue',
+            description: 'Entrance exams, certifications, publishing, incubation equity — the long tail',
+            magnitude: '1–15%',
+            margin: '40–70%',
+            aiPotential: 3,
+          },
+        ],
+      },
+      {
+        id: 'multipliers',
+        title: 'VALUE MULTIPLIERS',
+        subtitle: 'Things that don\'t generate money directly but inflate the value of everything else',
+        icon: '📈',
+        color: T.colors.multiplierText,
+        bg: T.colors.multiplierBg,
+        border: T.colors.multiplierBorder,
+        cards: [
+          {
+            id: 'placement',
+            title: 'Placement Quality',
+            description: 'Drives tuition premium, brand prestige, alumni donations — the quality engine',
+            magnitude: 'N/A',
+            margin: 'N/A',
+            aiPotential: 5,
+            exception: 'Co-op programs (Waterloo) where companies pay $8–12K per student. Sponsored chairs (Infosys programs) where companies fund dedicated tracks. T&P fees (many Indian private colleges) where students pay ₹1–3L only if placed.',
+          },
+          {
+            id: 'brand',
+            title: 'Brand & Reputation',
+            description: 'Drives student quality, faculty recruitment, donor willingness — the intangible moat',
+            magnitude: 'N/A',
+            margin: 'N/A',
+            aiPotential: 3,
+          },
+          {
+            id: 'alumni',
+            title: 'Alumni Network',
+            description: 'Drives donations, hiring, partnerships, referrals — the compounding asset',
+            magnitude: 'N/A',
+            margin: 'N/A',
+            aiPotential: 3,
+          },
+          {
+            id: 'student-life',
+            title: 'Student Life & Engagement',
+            description: 'Conferences, activities, culture — drives brand, loyalty, word-of-mouth, outcomes',
+            magnitude: 'N/A',
+            margin: 'N/A',
+            aiPotential: 3,
+          },
+        ],
+      },
+      {
+        id: 'infrastructure',
+        title: 'INFRASTRUCTURE',
+        subtitle: 'Physical/intangible assets that enable everything to happen',
+        icon: '🏗️',
+        color: T.colors.infrastructureText,
+        bg: T.colors.infrastructureBg,
+        border: T.colors.infrastructureBorder,
+        cards: [
+          {
+            id: 'labs',
+            title: 'Labs & Research Infrastructure',
+            description: 'Equipment, specialized spaces, maker spaces, industry-sponsored labs, innovation hubs',
+            magnitude: 'N/A',
+            margin: 'N/A',
+            aiPotential: 5,
+            note: 'Some labs generate direct income when rented to industry (see Real Estate & Facilities). The physical space is infrastructure; the rental is income.',
+          },
+          {
+            id: 'media',
+            title: 'Media & Content',
+            description: 'Journals, textbooks, online courses, brand content — intellectual property at scale',
+            magnitude: '0–5%',
+            margin: '80–95%',
+            aiPotential: 4,
+          },
+          {
+            id: 'audience',
+            title: 'Audience & Network',
+            description: 'Student body as network, industry partnerships, employer relationships — the human infrastructure',
+            magnitude: 'N/A',
+            margin: 'N/A',
+            aiPotential: 3,
+          },
+          {
+            id: 'digital',
+            title: 'Digital Platforms',
+            description: 'LMS, ERP, campus software, AI tools (Claude, Lovable, Purple Fabric)',
+            magnitude: '0–5%',
+            margin: '80–95%',
+            aiPotential: 5,
+            note: 'Starts as Infrastructure → becomes Multiplier when leveraged for outcomes → becomes Income when sold as certified programs. Context-dependent categorization.',
+          },
+        ],
+      },
+    ];
+
+    // ═══════════════════════════════════════════════════════════
+    // DATA: LEVEL 2 FULL CONTENT (fleshed-out narratives)
+    // ═══════════════════════════════════════════════════════════
+    const L2_DATA = {
+      'tuition': {
+        title: 'TUITION',
+        formula: 'Revenue = (Enrolled Students) × (Student Tier π) × (Fee per Student)',
+        variables: [
+          {
+            name: 'Q = Quantity',
+            description: 'Total enrolled students across all programs (UG + PG + doctoral)',
+            range: '500 → 50,000',
+          },
+          {
+            name: 'P = Price',
+            description: 'Fee per student per year — varies dramatically by program type and institution tier',
+            range: '₹50K–2L (India) | $30K–80K (US/UK)',
+          },
+          {
+            name: 'π = Positioning',
+            description: 'Student quality tier driven by entrance selectivity, brand pull, and placement outcomes',
+            range: 'Tier 3: 1× → Tier 2: 2–3× → Tier 1: 5–10×',
+          },
+        ],
+        narrative: [
+          'Imagine you\'re a student in India. You can go to a local government college for ₹50,000 a year, or you can go to IIM-Ahmedabad for ₹25 lakhs. Same product — a management degree. Fifty times the price for the same thing.',
+          'What are you actually paying for? Not the classes. You\'re paying for the brand. The IIM-A tag on your resume opens doors that a government college tag never will. That\'s the π — the positioning multiplier.',
+          '',
+          'Here\'s how it works step by step:',
+          '',
+          'Step 1: The university builds its brand over decades — great faculty, great alumni, great placement records.',
+          'Step 2: Better brand → better students want to come → higher entrance scores → more selective admissions.',
+          'Step 3: More selective → employers take notice → higher placement rates → higher starting salaries.',
+          'Step 4: Higher salaries → alumni donate more → university gets more resources → better facilities, more scholarships.',
+          'Step 5: Better resources → even better reputation → the cycle continues.',
+          '',
+          'That cycle is why IIM-A can charge ₹25 lakhs while a state college charges ₹50,000. The π multiplier is the single biggest driver of university revenue.',
+        ],
+        subTracks: [
+          { name: 'UG programs', desc: 'High volume, low price, π varies by brand' },
+          { name: 'PG/MBA', desc: 'Moderate volume, high price, π is the biggest lever' },
+          { name: 'Doctoral programs', desc: 'Low volume, often funded, high indirect value' },
+          { name: 'Online/distance learning', desc: 'Very high volume, very low price, π ≈ 0.5×' },
+          { name: 'Short courses/certificates', desc: 'Moderate volume, moderate price, growing fast' },
+        ],
+        magnitude: [
+          { institution: 'Tier-1 Indian University', students: '10,000 students', pi: 'π = 5×', fee: '₹3L/student', total: '₹1,500 Cr/year' },
+          { institution: 'Tier-3 Indian University', students: '15,000 students', pi: 'π = 1×', fee: '₹1L/student', total: '₹150 Cr/year' },
+          { institution: 'Harvard University', students: '20,000 students', pi: 'π = 10×', fee: '$55K/student', total: '$1.1B/year' },
+        ],
+        aiFit: {
+          potential: 4,
+          description: 'AI for admissions prospecting, personalized outreach, chat-based student support, dropout prediction, and curriculum personalization.',
+          opportunity: 'The bottleneck isn\'t teaching — it\'s student acquisition and retention. AI can compress admissions from months to weeks and predict which students will drop out before they decide to leave.',
+        },
+      },
+      'research-grants': {
+        title: 'RESEARCH GRANTS',
+        formula: 'Revenue = (Number of Grants) × (Grant Prestige π) × (Grant Value × Overhead Rate)',
+        variables: [
+          {
+            name: 'Q = Quantity',
+            description: 'Active research grants and contracts the university holds at any time',
+            range: '10 → 2,000',
+          },
+          {
+            name: 'P = Price',
+            description: 'Grant value × institutional overhead rate (the slice that flows to the university\'s central budget)',
+            range: '₹10L–₹50Cr per grant; overhead capture ₹8L–₹30Cr',
+          },
+          {
+            name: 'π = Positioning',
+            description: 'Grant prestige tier — government basic vs. industry-sponsored vs. international foundation',
+            range: 'Govt basic: 1× → Industry/NIH: 5–20×',
+          },
+        ],
+        narrative: [
+          'Imagine you\'re a professor at IIT-Bombay. You write a research proposal and win a ₹5 Crore grant from the government.',
+          'Here\'s what happens next:',
+          '',
+          'Step 1: The ₹5 Crore doesn\'t all go to your lab. Most of it goes to "direct costs" — equipment, PhD student stipends, travel, reagents.',
+          'Step 2: But a slice — usually 10–15% in India, 50–60% in the US — goes to the university as "overhead." This is the university\'s cut for using its buildings, library, IT infrastructure, and compliance team.',
+          'Step 3: That overhead money pays for the things that make research possible but nobody thinks about — the electricity for the lab, the library subscriptions, the HR team that hires research assistants.',
+          'Step 4: The more prestigious the grant, the bigger the overhead rate. A government grant might give you 15% overhead. An NIH grant in the US gives you 60%. That\'s the π multiplier.',
+          'Step 5: Why does this matter? Because research output drives university rankings. Rankings drive student quality. Student quality drives tuition pricing. It\'s a flywheel, not just a P&L line.',
+        ],
+        subTracks: [
+          { name: 'Government research grants', desc: 'Predictable, low prestige, moderate volume' },
+          { name: 'Industry-sponsored research', desc: 'High prestige, low volume, strategic value' },
+          { name: 'International foundation grants', desc: 'Very high prestige, very low volume (Wellcome, Gates, NSF)' },
+          { name: 'Consulting contracts', desc: 'High price, episodic volume' },
+          { name: 'Lab/spin-off revenue', desc: 'Very high prestige if successful, lottery-ticket volume' },
+        ],
+        magnitude: [
+          { institution: 'IIT-Bombay', students: 'Research income', pi: '~₹800–1,200 Cr/year', total: '' },
+          { institution: 'State University (India)', students: 'Research income', pi: '~₹5–20 Cr/year', total: '' },
+          { institution: 'Harvard University', students: 'Research income', pi: '~$2.5B/year', total: '' },
+        ],
+        aiFit: {
+          potential: 5,
+          description: 'Literature review agents, grant-writing assistants, data analysis, compliance documentation, and research intelligence.',
+          opportunity: 'The bottleneck isn\'t writing proposals. It\'s the 200+ hours of literature review, data extraction, and compliance documentation that precede them. AI can compress this from weeks to days.',
+        },
+      },
+      'donations': {
+        title: 'DONATIONS & ENDOWMENT',
+        formula: 'Revenue = (Donor Base) × (Donor Wealth π) × (Average Gift × Annual Campaign Rate)',
+        variables: [
+          {
+            name: 'Q = Quantity',
+            description: 'Active donors — alumni, corporations, and foundations who give regularly',
+            range: '100 → 500,000+',
+          },
+          {
+            name: 'P = Price',
+            description: 'Average gift size × annual giving rate (percentage of donor base that gives each year)',
+            range: '₹1,000–50L per gift; 5–20% of donor base gives annually',
+          },
+          {
+            name: 'π = Positioning',
+            description: 'Donor wealth tier — alumnus earning ₹10L/year vs. billionaire alumnus',
+            range: 'Mid-tier: 1× → Ultra-high-net-worth: 50–10,000×',
+          },
+        ],
+        narrative: [
+          'Imagine you graduated from a university 20 years ago. You\'re now earning well. Every year, the university sends you a letter: "Help us build a new library." You send ₹10,000.',
+          'That\'s one donor. Now imagine you\'re a billionaire who graduated from Harvard. Harvard asks for a gift. You give ₹50 Crore.',
+          'Same action. 50 lakh times difference. That\'s the π multiplier.',
+          '',
+          'Here\'s how donations work:',
+          '',
+          'Step 1: The university builds an alumni database — everyone who ever enrolled.',
+          'Step 2: It segments them by wealth, loyalty, and engagement. The top 1% of donors give 50% of all donations.',
+          'Step 3: It runs annual campaigns — "Give Back Month," "Building Fund Drive," etc.',
+          'Step 4: For major donors, it assigns relationship managers who visit, build relationships, and propose named gifts — "This building will be the [Your Name] School of Business."',
+          'Step 5: The endowment is the pile of money that\'s been donated and invested. It earns returns every year. Harvard\'s endowment is $50 billion. It earns about $2 billion per year just from investments.',
+        ],
+        subTracks: [
+          { name: 'Alumni donations', desc: 'Recurring, moderate volume, moderate π' },
+          { name: 'Corporate donations/sponsorships', desc: 'Low volume, very high value (₹Cr+ per deal)' },
+          { name: 'Foundation/grant donations', desc: 'Episodic, high value, low volume' },
+          { name: 'Endowment returns', desc: 'For established universities (Harvard: $50B → ~$2B/year)' },
+          { name: 'Named chairs/buildings', desc: 'Very high value (₹5–50Cr per naming), very low volume' },
+        ],
+        magnitude: [
+          { institution: 'Harvard Endowment', students: '$50B corpus', pi: '~$2B/year returns', total: '' },
+          { institution: 'IIM-A Corpus', students: 'Corpus', pi: '~₹2,000–3,000 Cr', total: '' },
+          { institution: 'Typical Indian Private University', students: 'Young, limited alumni wealth', pi: '~₹0–10 Cr', total: '' },
+        ],
+        aiFit: {
+          potential: 2,
+          description: 'AI for donor segmentation, personalized outreach, campaign optimization, and gift prediction.',
+          opportunity: 'AI can help identify which alumni are most likely to donate and personalize outreach. But the core driver is brand prestige and alumni wealth — things AI can\'t create directly.',
+        },
+      },
+      'placement': {
+        title: 'PLACEMENT QUALITY',
+        formula: 'Value = (Students Placed) × (Placement Quality π) × (Placement-Driven Fee Premium)',
+        variables: [
+          {
+            name: 'Q = Quantity',
+            description: 'Students placed per year — the absolute number who get jobs through campus recruitment',
+            range: '500 → 15,000',
+          },
+          {
+            name: 'P = Price',
+            description: 'The premium students pay because of placement outcomes — not a direct fee, but a willingness-to-pay premium',
+            range: '₹0 (public) → ₹25L premium for IIM',
+          },
+          {
+            name: 'π = Positioning',
+            description: 'Placement quality measured by T1 company percentage and median CTC',
+            range: 'T3: 1× → T1 (FAANG/MBB): 5–20×',
+          },
+        ],
+        narrative: [
+          'Here\'s the thing about placements: for 95% of universities, companies don\'t pay the university for placements. It works the other way around.',
+          'Students (or their parents) pay the university tuition. The university provides access to companies. The company gets free access to pre-filtered, campus-trained talent.',
+          'Why? Because the university\'s #1 marketing metric is its placement rate. A 90% placement rate at median ₹15 LPA is worth more than any advertising campaign. It attracts better students, who pay higher fees, who become better alumni, who donate more.',
+          '',
+          'Here\'s how placements create value:',
+          '',
+          'Step 1: The Training & Placement Office (TPO) builds relationships with companies.',
+          'Step 2: Companies send job descriptions. The TPO matches students to roles.',
+          'Step 3: Students prepare — resumes, interviews, coding tests.',
+          'Step 4: Companies hire. The placement rate goes up. The median salary goes up.',
+          'Step 5: Next year, more students apply. The university can charge higher fees. The brand gets stronger.',
+          '',
+          'Exceptions exist: Co-op programs (University of Waterloo) where companies pay $8–12K per student. Sponsored chairs (Infosys programs) where companies fund dedicated tracks. T&P fees (many Indian private colleges) where students pay ₹1–3L only if placed.',
+        ],
+        subTracks: [
+          { name: 'Placement-driven fee premium', desc: 'Students pay 3–10× more because of placement outcomes' },
+          { name: 'Co-op programs', desc: 'Companies pay university per student (Waterloo model)' },
+          { name: 'Sponsored chairs/programs', desc: 'Companies fund dedicated tracks for first-right to hire' },
+          { name: 'T&P fees (student-paid)', desc: 'Institute charges fee only if student gets placed' },
+          { name: 'Alumni network value', desc: 'Placed alumni drive donations, hiring, referrals' },
+        ],
+        magnitude: [
+          { institution: 'IIM-A (Top Tier)', students: '100% placement', pi: 'median ₹34 LPA, drives ₹25L fee premium', total: '' },
+          { institution: 'State University (India)', students: '30–50% placement', pi: 'median ₹3–5 LPA, minimal fee premium', total: '' },
+          { institution: 'University of Waterloo (Co-op)', students: 'Companies pay', pi: '$8–12K per co-op student', total: '' },
+        ],
+        aiFit: {
+          potential: 5,
+          description: 'Job-student matching, CV/cover-letter AI, interview prep, placement analytics, and skill-gap analysis.',
+          opportunity: 'AI can compress the placement prep cycle from weeks to days. Resume optimization, mock interviews, skill gap analysis — all things AI does better than humans at scale.',
+        },
+      },
+      'events': {
+        title: 'EVENTS & EXECUTIVE EDUCATION',
+        formula: 'Revenue = (Participants × Cohorts) × (Participant Profile π) × (Fee per Participant)',
+        variables: [
+          {
+            name: 'Q = Quantity',
+            description: 'Participants per cohort × number of cohorts per year',
+            range: '20×4 → 500×52',
+          },
+          {
+            name: 'P = Price',
+            description: 'Fee per participant — varies by program length and participant seniority',
+            range: '₹50K–5L (India) | $2K–50K (US/UK)',
+          },
+          {
+            name: 'π = Positioning',
+            description: 'Participant seniority and institution brand — junior manager vs. CXO',
+            range: 'Junior: 1× → CXO: 8–15×',
+          },
+        ],
+        narrative: [
+          'Imagine you\'re a mid-level manager at a company. Your company sends you to a 5-day executive program at IIM-Ahmedabad. You pay ₹3 lakhs (your company covers it).',
+          'That\'s one participant. Now imagine 500 participants in a cohort. That\'s ₹15 crores in revenue from one program.',
+          'Here\'s why executive ed is special: the margins are 60–80%. The faculty teach the same material to 500 people that they\'d teach to 50 in a regular MBA. The marginal cost of each additional participant is almost zero.',
+          '',
+          'How it works:',
+          '',
+          'Step 1: The university identifies a high-value topic — AI for leaders, digital transformation, strategy.',
+          'Step 2: It packages it into a 4–10 day program with top faculty.',
+          'Step 3: Companies sponsor their employees — or individuals pay out of pocket.',
+          'Step 4: Participants get certificates, networking, and fresh perspectives.',
+          'Step 5: Repeat. Weekly. With different topics. Different cohorts.',
+        ],
+        subTracks: [
+          { name: 'Executive MBA/PGP', desc: 'High volume (corporate-sponsored), very high price, high π' },
+          { name: 'Short executive programs', desc: 'Moderate volume, high margin (70%+), moderate price' },
+          { name: 'Certification programs', desc: 'High volume, low-moderate price, π from brand' },
+          { name: 'Corporate customized programs', desc: 'Very high price, low volume, high strategic value' },
+          { name: 'Cultural festivals', desc: 'Entry fees, sponsorships, merchandise — brand building' },
+        ],
+        magnitude: [
+          { institution: 'IIM-A Executive Ed', students: '~5,000–8,000 participant-days', pi: '₹30K–50K per participant-day', total: '~₹200–300 Cr/year' },
+          { institution: 'Top US Business School', students: 'Executive programs', pi: '$2K–50K per participant', total: '$100–500M/year' },
+          { institution: 'Tier-2 Indian University', students: 'Few exec programs', pi: '₹20K–50K per participant', total: '₹5–20 Cr/year' },
+        ],
+        aiFit: {
+          potential: 4,
+          description: 'AI for content creation, participant matching, personalized learning paths, and program recommendations.',
+          opportunity: 'AI can help design and deliver executive education at scale — auto-generating case studies, personalizing learning journeys, and matching corporate needs with program content.',
+        },
+      },
+      'digital': {
+        title: 'DIGITAL PLATFORMS',
+        formula: 'Value = (Active Users) × (Platform Quality π) × (Usage Frequency)',
+        variables: [
+          {
+            name: 'Q = Quantity',
+            description: 'Active users on the platform — students, faculty, and admin staff',
+            range: '100 → 50,000+',
+          },
+          {
+            name: 'P = Price',
+            description: 'License fee per seat or per campus — varies by platform capability',
+            range: '₹99,500/month (Purple Fabric India) | £2,000/month (LBS)',
+          },
+          {
+            name: 'π = Positioning',
+            description: 'Platform quality — basic LMS vs. AI-powered agentic platform',
+            range: 'Basic LMS: 1× → AI Platform: 5–10×',
+          },
+        ],
+        narrative: [
+          'Imagine you\'re a university. You have a Learning Management System (LMS) — something like Moodle or Canvas. Teachers upload slides. Students download them. It works. It\'s basic.',
+          'Now imagine you add Purple Fabric — an AI platform where faculty can build agents that grade assignments, answer student questions, track progress, and automate admin work.',
+          'Same category — a digital platform. Ten times the value. That\'s the π multiplier.',
+          '',
+          'Here\'s how digital platforms create value:',
+          '',
+          'Step 1: The university licenses the platform — Purple Fabric, Claude API, Lovable, whatever.',
+          'Step 2: Faculty and students start using it for daily work — teaching, learning, research, admin.',
+          'Step 3: Outcomes improve — better grades, faster research, less admin time.',
+          'Step 4: The university brands this as "AI-powered campus" — which attracts better students and faculty.',
+          'Step 5: If the platform is good enough, the university can sell certified programs — "Purple Fabric Certified AI Practitioner" — and charge students extra for the certification.',
+          '',
+          'The key insight: the same partnership can live in different categories depending on how it\'s used. Just giving students access to Claude = Infrastructure. Using Claude to improve placement outcomes = Multiplier. Selling a "Claude-certified" program = Income.',
+        ],
+        subTracks: [
+          { name: 'LMS/ERP systems', desc: 'Basic teaching and admin infrastructure' },
+          { name: 'AI tool partnerships', desc: 'Claude, Lovable, Purple Fabric — start as Infrastructure' },
+          { name: 'Industry-sponsored labs', desc: 'Companies fund labs on campus for talent pipeline' },
+          { name: 'Certified programs', desc: 'When platform access becomes a sellable credential' },
+          { name: 'Data/analytics layer', desc: 'Student performance analytics, early warning systems' },
+        ],
+        magnitude: [
+          { institution: 'Basic LMS (Moodle)', students: '₹5–50L/year', pi: '1–2% of revenue', total: '' },
+          { institution: 'AI Platform (Purple Fabric)', students: '₹99,500/month per campus', pi: 'Growing', total: '' },
+          { institution: 'Integrated AI Campus', students: 'Strategic value', pi: 'Drives π for Tuition, Placement, Brand', total: '' },
+        ],
+        aiFit: {
+          potential: 5,
+          description: 'This IS the AI play. Purple Fabric on campus is Infrastructure that becomes Multiplier when leveraged for outcomes.',
+          opportunity: 'The flywheel: Governed AI access → Students + faculty use Purple Fabric → Outcomes improve + campus knowledge enriches EKG → Graduates specify PF + reference logos → Faster enterprise adoption.',
+        },
+      },
+    };
+
+    // Default content for cards not yet fully fleshed out
+    const defaultL2 = {
+      formula: 'Revenue = (Quantity) × (Price) × (Positioning π)',
+      variables: [
+        { name: 'Q = Quantity', description: 'Units sold or transactions', range: 'Varies by track' },
+        { name: 'P = Price', description: 'Revenue per unit', range: 'Varies by track' },
+        { name: 'π = Positioning', description: 'Quality/premium tier', range: 'Low: 1× → High: 5–10×' },
+      ],
+      narrative: [
+        'This is a revenue stream for universities. The exact mechanics depend on the specific category.',
+        'The formula is always: Quantity × Price × Positioning. The positioning multiplier is what separates commodity from premium.',
+        'This track contributes to the university\'s overall financial ecosystem, either directly through revenue or indirectly through value multiplication.',
+      ],
+      subTracks: [],
+      magnitude: [],
+      aiFit: { potential: 3, description: 'AI value potential in this category.', opportunity: 'To be explored with deeper analysis.' },
+    };
+
+    // ═══════════════════════════════════════════════════════════
+    // REUSABLE COMPONENTS
+    // ═══════════════════════════════════════════════════════════
+
+    const Stars = ({ rating }) => (
+      <div style={{ display: 'flex', gap: '2px' }}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <span
+            key={i}
+            style={{
+              color: i <= rating ? T.colors.accent : '#CBD5E1',
+              fontSize: '14px',
+              transition: 'color 0.15s ease',
+            }}
+          >
+            ★
+          </span>
+        ))}
+      </div>
+    );
+
+    const Badge = ({ children, color, bg }) => (
+      <span
+        style={{
+          display: 'inline-block',
+          padding: '2px 8px',
+          borderRadius: T.radius.sm,
+          fontSize: '11px',
+          fontWeight: 600,
+          color,
+          backgroundColor: bg,
+          fontFamily: "'Fira Code', monospace",
+          letterSpacing: '0.02em',
+        }}
+      >
+        {children}
+      </span>
+    );
+
+    // ═══════════════════════════════════════════════════════════
+    // LEVEL 1: THE MAP
+    // ═══════════════════════════════════════════════════════════
+
+    const Level1Map = ({ onCardClick }) => {
+      const [hoveredCard, setHoveredCard] = useState(null);
+      const [hoveredCategory, setHoveredCategory] = useState(null);
+
+      return (
+        <div style={{ padding: '40px 24px', maxWidth: '1440px', margin: '0 auto' }}>
+          {/* Header */}
+          <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+            <h1
+              style={{
+                fontSize: '36px',
+                fontWeight: 700,
+                color: T.colors.foreground,
+                marginBottom: '8px',
+                letterSpacing: '-0.02em',
+              }}
+            >
+              University Revenue Map
+            </h1>
+            <p
+              style={{
+                fontSize: '16px',
+                color: T.colors.mutedFg,
+                maxWidth: '600px',
+                margin: '0 auto',
+                lineHeight: '1.6',
+              }}
+            >
+              Click any card to explore. Three categories. Sixteen tracks. One formula.
+            </p>
+          </div>
+
+          {CATEGORIES.map((cat, catIdx) => (
+            <div
+              key={cat.id}
+              onMouseEnter={() => setHoveredCategory(cat.id)}
+              onMouseLeave={() => setHoveredCategory(null)}
+              style={{
+                marginBottom: '48px',
+                padding: '24px',
+                backgroundColor: hoveredCategory === cat.id ? cat.bg : 'transparent',
+                borderRadius: T.radius.lg,
+                border: `1px solid ${hoveredCategory === cat.id ? cat.border : 'transparent'}`,
+                transition: 'all 0.2s ease',
+                animation: `fadeInUp 0.4s ${catIdx * 0.1}s both`,
+              }}
+            >
+              {/* Category Header */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  marginBottom: '8px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: '22px' }}>{cat.icon}</span>
+                <h2
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 700,
+                    color: cat.color,
+                    margin: 0,
+                    letterSpacing: '-0.01em',
+                  }}
+                >
+                  {cat.title}
+                </h2>
+                <Badge color={cat.color} bg={cat.bg}>
+                  {cat.cards.length} tracks
+                </Badge>
+              </div>
+              <p
+                style={{
+                  fontSize: '13px',
+                  color: cat.color,
+                  opacity: 0.65,
+                  marginBottom: '20px',
+                  fontStyle: 'italic',
+                }}
+              >
+                {cat.subtitle}
+              </p>
+
+              {/* Cards Grid */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                  gap: '16px',
+                }}
+              >
+                {cat.cards.map((card) => (
+                  <button
+                    key={card.id}
+                    onClick={() => onCardClick(card)}
+                    onMouseEnter={() => setHoveredCard(card.id)}
+                    onMouseLeave={() => setHoveredCard(null)}
+                    style={{
+                      padding: '16px',
+                      backgroundColor: hoveredCard === card.id ? T.colors.cardHover : cat.bg,
+                      border: `1px solid ${cat.border}`,
+                      borderRadius: T.radius.md,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'all 0.2s ease',
+                      transform: hoveredCard === card.id ? 'translateY(-2px)' : 'translateY(0)',
+                      boxShadow: hoveredCard === card.id ? T.shadow.md : T.shadow.sm,
+                      outline: 'none',
+                      fontFamily: T.colors.fontFamily || 'inherit',
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.boxShadow = `0 0 0 2px ${T.colors.ring}`;
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.boxShadow = hoveredCard === card.id ? T.shadow.md : T.shadow.sm;
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        marginBottom: '8px',
+                      }}
+                    >
+                      <h3
+                        style={{
+                          fontSize: '15px',
+                          fontWeight: 600,
+                          color: cat.color,
+                          margin: 0,
+                          flex: 1,
+                          lineHeight: '1.3',
+                        }}
+                      >
+                        {card.title}
+                      </h3>
+                      <Badge color={cat.color} bg={cat.bg}>
+                        {card.magnitude}
+                      </Badge>
+                    </div>
+                    <p
+                      style={{
+                        fontSize: '13px',
+                        color: cat.color,
+                        opacity: 0.75,
+                        margin: '0 0 12px 0',
+                        lineHeight: '1.5',
+                      }}
+                    >
+                      {card.description}
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '11px', color: T.colors.mutedFg, fontWeight: 500 }}>AI Value:</span>
+                      <Stars rating={card.aiPotential} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {/* Footer Legend */}
+          <div
+            style={{
+              textAlign: 'center',
+              padding: '24px',
+              color: T.colors.mutedFg,
+              fontSize: '12px',
+              borderTop: `1px solid ${T.colors.border}`,
+              marginTop: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '24px', flexWrap: 'wrap' }}>
+              <span>
+                <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '3px', backgroundColor: T.colors.incomeBg, border: `1px solid ${T.colors.incomeBorder}`, marginRight: '6px', verticalAlign: 'middle' }}></span>
+                Income Streams
+              </span>
+              <span>
+                <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '3px', backgroundColor: T.colors.multiplierBg, border: `1px solid ${T.colors.multiplierBorder}`, marginRight: '6px', verticalAlign: 'middle' }}></span>
+                Value Multipliers
+              </span>
+              <span>
+                <span style={{ display: 'inline-block', width: '12px', height: '12px', borderRadius: '3px', backgroundColor: T.colors.infrastructureBg, border: `1px solid ${T.colors.infrastructureBorder}`, marginRight: '6px', verticalAlign: 'middle' }}></span>
+                Infrastructure
+              </span>
+              <span>
+                <span style={{ color: T.colors.accent, marginRight: '6px' }}>★</span>
+                AI Value Potential (1–5)
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ═══════════════════════════════════════════════════════════
+    // LEVEL 2: DEEP DIVE
+    // ═══════════════════════════════════════════════════════════
+
+    const Level2DeepDive = ({ card, onBack, onDrillDown }) => {
+      const content = L2_DATA[card.id] || { ...defaultL2, title: card.title };
+      const catColor = CATEGORIES.flatMap((c) => c.cards).find((c) => c.id === card.id)
+        ? CATEGORIES.find((c) => c.cards.some((cc) => cc.id === card.id))
+        : null;
+      const color = catColor ? catColor.color : T.colors.primary;
+      const bg = catColor ? catColor.bg : T.colors.incomeBg;
+      const border = catColor ? catColor.border : T.colors.incomeBorder;
+
+      return (
+        <div style={{ padding: '40px 24px', maxWidth: '960px', margin: '0 auto', animation: 'fadeInUp 0.35s ease both' }}>
+          {/* Back button */}
+          <button
+            onClick={onBack}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 16px',
+              backgroundColor: 'transparent',
+              border: `1px solid ${T.colors.border}`,
+              borderRadius: T.radius.md,
+              cursor: 'pointer',
+              color: T.colors.foreground,
+              fontSize: '14px',
+              marginBottom: '32px',
+              transition: 'all 0.2s ease',
+              fontFamily: 'inherit',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = T.colors.muted; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            onFocus={(e) => { e.currentTarget.style.boxShadow = `0 0 0 2px ${T.colors.ring}`; }}
+            onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
+          >
+            ← Back to Map
+          </button>
+
+          {/* Title */}
+          <h1 style={{ fontSize: '32px', fontWeight: 700, color: T.colors.foreground, marginBottom: '32px', letterSpacing: '-0.02em' }}>
+            {content.title}
+          </h1>
+
+          {/* Formula */}
+          <div style={{ padding: '24px', backgroundColor: bg, border: `1px solid ${border}`, borderRadius: T.radius.lg, marginBottom: '32px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 600, color: color, marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              THE FORMULA
+            </h2>
+            <p
+              style={{
+                fontSize: '18px',
+                fontFamily: "'Fira Code', monospace",
+                color: T.colors.foreground,
+                lineHeight: '1.8',
+                fontWeight: 500,
+              }}
+            >
+              {content.formula}
+            </p>
+          </div>
+
+          {/* Variables */}
+          <div style={{ marginBottom: '32px' }}>
+            <h2 style={{ fontSize: '22px', fontWeight: 600, color: T.colors.foreground, marginBottom: '16px' }}>
+              The Variables
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {content.variables.map((v) => (
+                <div
+                  key={v.name}
+                  style={{
+                    padding: '16px',
+                    backgroundColor: '#fff',
+                    border: `1px solid ${T.colors.border}`,
+                    borderRadius: T.radius.md,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: 600, color: color, margin: 0 }}>
+                      {v.name}
+                    </h3>
+                    <Badge color={color} bg={bg}>{v.range}</Badge>
+                  </div>
+                  <p style={{ fontSize: '14px', color: T.colors.foreground, lineHeight: '1.6', margin: 0 }}>
+                    {v.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Narrative */}
+          <div style={{ marginBottom: '32px' }}>
+            <h2 style={{ fontSize: '22px', fontWeight: 600, color: T.colors.foreground, marginBottom: '16px' }}>
+              How It Works (Step by Step)
+            </h2>
+            <div style={{ padding: '24px', backgroundColor: '#fff', border: `1px solid ${T.colors.border}`, borderRadius: T.radius.lg }}>
+              {content.narrative.map((paragraph, i) => (
+                <p
+                  key={i}
+                  style={{
+                    fontSize: '15px',
+                    color: T.colors.foreground,
+                    marginBottom: paragraph === '' ? '16px' : '16px',
+                    lineHeight: '1.75',
+                  }}
+                >
+                  {paragraph || '\u00A0'}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          {/* Sub-Tracks */}
+          {content.subTracks.length > 0 && (
+            <div style={{ marginBottom: '32px' }}>
+              <h2 style={{ fontSize: '22px', fontWeight: 600, color: T.colors.foreground, marginBottom: '16px' }}>
+                Sub-Tracks
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '12px' }}>
+                {content.subTracks.map((track) => (
+                  <div
+                    key={track.name}
+                    style={{
+                      padding: '14px',
+                      backgroundColor: '#fff',
+                      border: `1px solid ${T.colors.border}`,
+                      borderRadius: T.radius.md,
+                    }}
+                  >
+                    <h4 style={{ fontSize: '14px', fontWeight: 600, color: color, margin: '0 0 6px 0' }}>
+                      {track.name}
+                    </h4>
+                    <p style={{ fontSize: '13px', color: T.colors.mutedFg, margin: 0, lineHeight: '1.5' }}>
+                      {track.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Exception Note */}
+          {card.exception && (
+            <div style={{ padding: '16px', backgroundColor: T.colors.multiplierBg, border: `1px solid ${T.colors.multiplierBorder}`, borderRadius: T.radius.md, marginBottom: '32px' }}>
+              <p style={{ fontSize: '13px', color: T.colors.multiplierText, margin: 0, lineHeight: '1.6' }}>
+                <strong>⚠️ Exception:</strong> {card.exception}
+              </p>
+            </div>
+          )}
+
+          {/* Platform Note */}
+          {card.note && (
+            <div style={{ padding: '16px', backgroundColor: T.colors.infrastructureBg, border: `1px solid ${T.colors.infrastructureBorder}`, borderRadius: T.radius.md, marginBottom: '32px' }}>
+              <p style={{ fontSize: '13px', color: T.colors.infrastructureText, margin: 0, lineHeight: '1.6' }}>
+                <strong>💡 Note:</strong> {card.note}
+              </p>
+            </div>
+          )}
+
+          {/* Magnitude Check */}
+          {content.magnitude.length > 0 && (
+            <div style={{ marginBottom: '32px' }}>
+              <h2 style={{ fontSize: '22px', fontWeight: 600, color: T.colors.foreground, marginBottom: '16px' }}>
+                Magnitude Check
+              </h2>
+              <div style={{ overflowX: 'auto', borderRadius: T.radius.md, border: `1px solid ${T.colors.border}` }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'inherit', minWidth: '500px' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: T.colors.muted }}>
+                      <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                        Institution
+                      </th>
+                      <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                        Details
+                      </th>
+                      <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {content.magnitude.map((row, i) => (
+                      <tr key={i} style={{ borderBottom: `1px solid ${T.colors.border}` }}>
+                        <td style={{ fontSize: '14px', padding: '12px', color: T.colors.foreground, fontWeight: 500 }}>
+                          {row.institution}
+                        </td>
+                        <td style={{ fontSize: '14px', padding: '12px', color: T.colors.mutedFg }}>
+                          {row.students}
+                        </td>
+                        <td style={{ fontSize: '14px', padding: '12px', color: color, fontFamily: "'Fira Code', monospace", fontWeight: 600 }}>
+                          {row.pi || row.total}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* AI Fit */}
+          <div style={{ padding: '24px', backgroundColor: bg, border: `1px solid ${border}`, borderRadius: T.radius.lg, marginBottom: '32px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 600, color: color, margin: 0 }}>
+                Why This Matters for AI / IDA
+              </h2>
+              <Stars rating={content.aiFit.potential} />
+            </div>
+            <p style={{ fontSize: '15px', color: T.colors.foreground, marginBottom: '12px', lineHeight: '1.6' }}>
+              {content.aiFit.description}
+            </p>
+            <p style={{ fontSize: '15px', color: T.colors.foreground, lineHeight: '1.6' }}>
+              <strong>Opportunity:</strong> {content.aiFit.opportunity}
+            </p>
+          </div>
+
+          {/* Drill Down Button */}
+          <button
+            onClick={onDrillDown}
+            style={{
+              width: '100%',
+              padding: '14px 24px',
+              backgroundColor: T.colors.primary,
+              color: T.colors.onPrimary,
+              border: 'none',
+              borderRadius: T.radius.md,
+              cursor: 'pointer',
+              fontSize: '15px',
+              fontWeight: 600,
+              transition: 'all 0.2s ease',
+              fontFamily: 'inherit',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = T.colors.secondary; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = T.colors.primary; }}
+            onFocus={(e) => { e.currentTarget.style.boxShadow = `0 0 0 2px ${T.colors.ring}`; }}
+            onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
+          >
+            Drill Down → Strategic Implications & Comparison
+          </button>
+        </div>
+      );
+    };
+
+    // ═══════════════════════════════════════════════════════════
+    // LEVEL 3: DRILL DOWN
+    // ═══════════════════════════════════════════════════════════
+
+    const Level3DrillDown = ({ card, onBack }) => {
+      const allRows = [
+        { track: 'Tuition', pct: '50–80%', margin: '20–40%', ai: 4 },
+        { track: 'Research Grants', pct: '2–10%', margin: '60–80%', ai: 5 },
+        { track: 'Donations & Endowment', pct: '0–30%', margin: '90%+', ai: 2 },
+        { track: 'Events & Executive Ed', pct: '1–15%', margin: '60–80%', ai: 4 },
+        { track: 'IP & Licensing', pct: '0–2%', margin: '80–95%', ai: 3 },
+        { track: 'Real Estate & Facilities', pct: '1–5%', margin: '30–50%', ai: 2 },
+        { track: 'Government Funding', pct: '0–80%', margin: '10–25%', ai: 2 },
+        { track: 'Other Revenue', pct: '1–15%', margin: '40–70%', ai: 3 },
+        { track: 'Placement Quality', pct: 'N/A (multiplier)', margin: 'N/A', ai: 5 },
+        { track: 'Brand & Reputation', pct: 'N/A (multiplier)', margin: 'N/A', ai: 3 },
+        { track: 'Alumni Network', pct: 'N/A (multiplier)', margin: 'N/A', ai: 3 },
+        { track: 'Student Life', pct: 'N/A (multiplier)', margin: 'N/A', ai: 3 },
+        { track: 'Labs & Research Infra', pct: 'N/A (enabler)', margin: 'N/A', ai: 5 },
+        { track: 'Media & Content', pct: '0–5%', margin: '80–95%', ai: 4 },
+        { track: 'Audience & Network', pct: 'N/A (enabler)', margin: 'N/A', ai: 3 },
+        { track: 'Digital Platforms', pct: '0–5%', margin: '80–95%', ai: 5 },
+      ];
+
+      return (
+        <div style={{ padding: '40px 24px', maxWidth: '960px', margin: '0 auto', animation: 'fadeInUp 0.35s ease both' }}>
+          {/* Back button */}
+          <button
+            onClick={onBack}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 16px',
+              backgroundColor: 'transparent',
+              border: `1px solid ${T.colors.border}`,
+              borderRadius: T.radius.md,
+              cursor: 'pointer',
+              color: T.colors.foreground,
+              fontSize: '14px',
+              marginBottom: '32px',
+              transition: 'all 0.2s ease',
+              fontFamily: 'inherit',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = T.colors.muted; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            onFocus={(e) => { e.currentTarget.style.boxShadow = `0 0 0 2px ${T.colors.ring}`; }}
+            onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
+          >
+            ← Back to Deep Dive
+          </button>
+
+          <h1 style={{ fontSize: '32px', fontWeight: 700, color: T.colors.foreground, marginBottom: '32px', letterSpacing: '-0.02em' }}>
+            {card.title} — Strategic Drill Down
+          </h1>
+
+          {/* Strategic Implications */}
+          <div style={{ marginBottom: '32px' }}>
+            <h2 style={{ fontSize: '22px', fontWeight: 600, color: T.colors.foreground, marginBottom: '16px' }}>
+              Strategic Implications
+            </h2>
+            <div style={{ padding: '24px', backgroundColor: '#fff', border: `1px solid ${T.colors.border}`, borderRadius: T.radius.lg }}>
+              <p style={{ fontSize: '15px', color: T.colors.foreground, marginBottom: '16px', lineHeight: '1.7' }}>
+                <strong>1. The Flywheel Effect:</strong> Every revenue track connects to every other track through the π multiplier. Better placements → higher tuition premiums → more resources for research → better rankings → better faculty → more research → higher prestige → more donations. It's a system, not a set of isolated P&L lines.
+              </p>
+              <p style={{ fontSize: '15px', color: T.colors.foreground, marginBottom: '16px', lineHeight: '1.7' }}>
+                <strong>2. AI's Real Opportunity:</strong> AI doesn't just automate tasks — it compresses time. What takes weeks (literature review, admissions processing, placement prep) can take days. Time compression is value creation.
+              </p>
+              <p style={{ fontSize: '15px', color: T.colors.foreground, lineHeight: '1.7' }}>
+                <strong>3. The Purple Fabric Play:</strong> Purple Fabric on campus is Infrastructure that becomes a Value Multiplier when leveraged for outcomes (better placements, faster research, happier students). When the university sells "Purple Fabric Certified" programs, it becomes Income. The same asset lives in three categories depending on how it's used.
+              </p>
+            </div>
+          </div>
+
+          {/* Comparison Matrix */}
+          <div style={{ marginBottom: '32px' }}>
+            <h2 style={{ fontSize: '22px', fontWeight: 600, color: T.colors.foreground, marginBottom: '16px' }}>
+              Comparison Matrix — All Tracks
+            </h2>
+            <div style={{ overflowX: 'auto', borderRadius: T.radius.md, border: `1px solid ${T.colors.border}` }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'inherit', minWidth: '600px' }}>
+                <thead>
+                  <tr style={{ backgroundColor: T.colors.muted }}>
+                    <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                      Track
+                    </th>
+                    <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                      Typical % of Revenue
+                    </th>
+                    <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                      Margin
+                    </th>
+                    <th style={{ fontSize: '12px', fontWeight: 600, padding: '12px', textAlign: 'left', color: T.colors.foreground, borderBottom: `1px solid ${T.colors.border}` }}>
+                      AI Value
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allRows.map((row, i) => (
+                    <tr key={i} style={{ borderBottom: `1px solid ${T.colors.border}` }}>
+                      <td style={{ fontSize: '14px', padding: '12px', color: T.colors.foreground, fontWeight: 500 }}>
+                        {row.track}
+                      </td>
+                      <td style={{ fontSize: '14px', padding: '12px', color: T.colors.mutedFg }}>
+                        {row.pct}
+                      </td>
+                      <td style={{ fontSize: '14px', padding: '12px', color: T.colors.mutedFg }}>
+                        {row.margin}
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        <Stars rating={row.ai} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Key Insight */}
+          <div style={{ padding: '24px', backgroundColor: T.colors.accent, color: T.colors.onPrimary, borderRadius: T.radius.lg }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 12px 0' }}>
+              Key Insight
+            </h3>
+            <p style={{ fontSize: '15px', margin: 0, lineHeight: '1.7' }}>
+              The highest AI-value tracks (Research, Placement, Digital Platforms, Media) are also the tracks where Purple Fabric creates the most measurable, immediate ROI. The highest-revenue tracks (Tuition, Donations) are the ones where AI creates strategic, compounding value through the π multiplier. Focus on the intersection: AI that improves placement outcomes → higher tuition premiums → more donations. That's the flywheel.
+            </p>
+          </div>
+        </div>
+      );
+    };
+
+    // ═══════════════════════════════════════════════════════════
+    // MAIN APP
+    // ═══════════════════════════════════════════════════════════
+
+    const App = () => {
+      const [level, setLevel] = useState(1);
+      const [selectedCard, setSelectedCard] = useState(null);
+      const [animating, setAnimating] = useState(false);
+
+      const handleCardClick = useCallback((card) => {
+        setAnimating(true);
+        setSelectedCard(card);
+        setTimeout(() => { setLevel(2); setAnimating(false); }, 150);
+      }, []);
+
+      const handleBack = useCallback(() => {
+        setAnimating(true);
+        setTimeout(() => {
+          if (level === 3) setLevel(2);
+          else { setLevel(1); setSelectedCard(null); }
+          setAnimating(false);
+        }, 150);
+      }, [level]);
+
+      const handleDrillDown = useCallback(() => {
+        setAnimating(true);
+        setTimeout(() => { setLevel(3); setAnimating(false); }, 150);
+      }, []);
+
+      // Keyboard navigation
+      useEffect(() => {
+        const handler = (e) => { if (e.key === 'Escape') handleBack(); };
+        window.addEventListener('keydown', handler);
+        return () => window.removeEventListener('keydown', handler);
+      }, [handleBack]);
+
+      return (
+        <div style={{ minHeight: '100vh', backgroundColor: T.colors.background, fontFamily: "'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: T.colors.foreground }}>
+          {/* Transition overlay */}
+          {animating && (
+            <div style={{ position: 'fixed', inset: 0, backgroundColor: T.colors.overlayBg, zIndex: 1000, opacity: 0.3 }} />
+          )}
+
+          {/* Content with animation */}
+          <div
+            style={{
+              opacity: animating ? 0 : 1,
+              transform: animating ? 'translateY(10px)' : 'translateY(0)',
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+            }}
+          >
+            {level === 1 && <Level1Map onCardClick={handleCardClick} />}
+            {level === 2 && selectedCard && <Level2DeepDive card={selectedCard} onBack={handleBack} onDrillDown={handleDrillDown} />}
+            {level === 3 && selectedCard && <Level3DrillDown card={selectedCard} onBack={handleBack} />}
+          </div>
+
+          {/* Footer */}
+          <div style={{ textAlign: 'center', padding: '32px 24px', color: T.colors.mutedFg, fontSize: '12px', borderTop: `1px solid ${T.colors.border}` }}>
+            University Revenue Map · Three Categories · Sixteen Tracks · One Formula · Press ESC to navigate back
+          </div>
+        </div>
+      );
+    };
+
+    // Mount
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

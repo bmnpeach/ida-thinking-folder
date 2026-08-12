@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"/Users/nmb/Library/CloudStorage/OneDrive-Personal/Projects/Strategic Foresight Cell/AI Transformations Org/Projects/Intellect Design Arena/00 - AI Thinking Folder\" && mkdir -p \"Ideation & Systems Design/Possibility Engine\" && ls -la \"Ideation & Systems Design\")",
+      "WebSearch"
+    ]
+  }
+}
