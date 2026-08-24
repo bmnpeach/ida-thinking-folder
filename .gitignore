@@ -13,3 +13,7 @@ node_modules/
 # Temp
 *.tmp
 *.temp
+
+# Private network data — never commit (personal data on 1000s of people)
+99 Network (private)/
+*Connections.csv

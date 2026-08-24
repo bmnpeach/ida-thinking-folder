@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDA Year One Plan Visualisation</title>
+  <style>
+    :root {
+      --ink: #17211d;
+      --muted: #637169;
+      --line: #d8ddd8;
+      --soft: #f5f7f3;
+      --paper: #ffffff;
+      --orange: #e07b29;
+      --orange-soft: #f8e3d1;
+      --green: #16854d;
+      --green-soft: #dceee4;
+      --blue: #315f9f;
+      --red: #b8443a;
+      --shadow: 0 14px 34px rgba(24, 33, 29, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #eef2ed;
+    }
+
+    main {
+      width: min(1220px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 48px);
+      line-height: 1.02;
+      letter-spacing: 0;
+    }
+
+    .lede {
+      max-width: 840px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .segmented button {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      padding: 12px 16px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 132px;
+    }
+
+    .segmented button:last-child { border-right: 0; }
+    .segmented button[aria-pressed="true"] {
+      color: #fff;
+      background: var(--ink);
+    }
+
+    section {
+      margin-top: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      background: var(--line);
+    }
+
+    .metric {
+      background: var(--paper);
+      padding: 16px;
+      min-height: 112px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.3;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 9px;
+      font-size: 27px;
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .metric small {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .note {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      min-height: 430px;
+      position: relative;
+    }
+
+    svg { width: 100%; height: auto; display: block; }
+    .axis text { fill: var(--muted); font-size: 12px; }
+    .axis path, .axis line, .grid line { stroke: var(--line); }
+    .grid path { stroke: none; }
+    .line-cost { fill: none; stroke: var(--orange); stroke-width: 4; }
+    .line-revenue { fill: none; stroke: var(--green); stroke-width: 4; }
+    .line-hole { fill: none; stroke: var(--red); stroke-width: 3; stroke-dasharray: 7 6; }
+    .point { stroke: var(--paper); stroke-width: 2; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+
+    .key {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--ink);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .subpanel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: #fbfcfa;
+    }
+
+    .subpanel h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font: inherit;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 8px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child { text-align: left; }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    td input {
+      padding: 6px 7px;
+      min-width: 62px;
+      text-align: right;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    .callout {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+      overflow: hidden;
+    }
+
+    .callout div {
+      background: #fbfcfa;
+      padding: 14px;
+    }
+
+    .callout strong {
+      display: block;
+      font-size: 20px;
+      margin-top: 4px;
+    }
+
+    .callout span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .math-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .math-item {
+      background: #fbfcfa;
+      padding: 14px;
+      min-height: 118px;
+    }
+
+    .math-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+
+    .math-item code {
+      display: block;
+      margin-top: 9px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.35;
+      white-space: normal;
+    }
+
+    .math-item strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 21px;
+      line-height: 1.1;
+    }
+
+    .math-total strong {
+      color: var(--green);
+      font-size: 28px;
+    }
+
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      opacity: 0;
+      background: #121915;
+      color: #fff;
+      padding: 9px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.35;
+      box-shadow: var(--shadow);
+      z-index: 10;
+      max-width: 240px;
+    }
+
+    @media (max-width: 920px) {
+      header { grid-template-columns: 1fr; align-items: start; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .controls { grid-template-columns: 1fr; }
+      .input-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .callout { grid-template-columns: 1fr; }
+      .math-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      main { width: min(100vw - 20px, 1220px); padding-top: 18px; }
+      .summary { grid-template-columns: 1fr; }
+      .segmented { width: 100%; }
+      .segmented button { min-width: 0; padding: 11px 10px; }
+      .panel { padding: 14px; }
+      .panel-head { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>IDA Year One Cash Curve</h1>
+        <p class="lede">A rough decision model for whether the senior hire can be carried in year one. The conservative case uses Sep 2026-Aug 2027 with a staged funnel: diagnostic, pilot, pack and platform.</p>
+      </div>
+      <div class="segmented" aria-label="Scenario">
+        <button id="conservativeBtn" type="button" aria-pressed="true">Conservative</button>
+        <button id="aggressiveBtn" type="button" aria-pressed="false">Aggressive</button>
+      </div>
+    </header>
+
+    <section class="summary" aria-label="Summary metrics">
+      <div class="metric">
+        <span>Total revenue</span>
+        <strong id="totalRevenue">-</strong>
+        <small>Recognized revenue over Sep 2026 to Aug 2027.</small>
+      </div>
+      <div class="metric">
+        <span>Total cost</span>
+        <strong id="totalCost">-</strong>
+        <small>Opex plus salary triggers.</small>
+      </div>
+      <div class="metric">
+        <span>Year-one result</span>
+        <strong id="yearResult">-</strong>
+        <small>Positive means cumulative revenue beats cumulative cost.</small>
+      </div>
+      <div class="metric">
+        <span>Break-even month</span>
+        <strong id="breakEven">-</strong>
+        <small>First month cumulative revenue catches cumulative cost.</small>
+      </div>
+      <div class="metric">
+        <span>Clients touched / year</span>
+        <strong id="clientsTouched">-</strong>
+        <small>Unique universities entering the diagnostic funnel.</small>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Cumulative Cost vs Revenue</h2>
+          <p class="note">Green is cumulative revenue. Orange is cumulative cost. The dashed red line is the remaining cash hole when cost is ahead.</p>
+        </div>
+        <div class="legend" aria-label="Legend">
+          <span class="key"><span class="swatch" style="background: var(--green)"></span>Cumulative revenue</span>
+          <span class="key"><span class="swatch" style="background: var(--orange)"></span>Cumulative cost</span>
+          <span class="key"><span class="swatch" style="background: var(--red)"></span>Cash hole</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="chart" viewBox="0 0 1120 430" role="img" aria-label="Cumulative monthly cost and revenue chart"></svg>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Revenue And Funnel Assumptions</h2>
+          <p class="note">Prices are in lakhs. A client moves from diagnostic to pilot to pack to platform after the stage duration ends.</p>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="subpanel">
+          <h3>Prices, conversion and timing</h3>
+          <div class="input-grid">
+            <label>Diagnostic price
+              <input id="priceDiagnostic" type="number" min="0" step="0.1">
+            </label>
+            <label>Pilot price / mo
+              <input id="pricePilot" type="number" min="0" step="0.1">
+            </label>
+            <label>Pack price / mo
+              <input id="pricePack" type="number" min="0" step="0.1">
+            </label>
+            <label>Platform price / mo
+              <input id="pricePlatform" type="number" min="0" step="0.1">
+            </label>
+            <label>Conversation to diagnostic %
+              <input id="convDiagnostic" type="number" min="1" max="100" step="1">
+            </label>
+            <label>Diagnostic to pilot %
+              <input id="convPilot" type="number" min="0" max="100" step="1">
+            </label>
+            <label>Pilot to pack %
+              <input id="convPack" type="number" min="0" max="100" step="1">
+            </label>
+            <label>Pack to platform %
+              <input id="convPlatform" type="number" min="0" max="100" step="1">
+            </label>
+            <label>Post-ramp diagnostics / month
+              <input id="diagnosticsPerMonth" type="number" min="0" max="20" step="0.5">
+            </label>
+            <label>Ramp months at 1 / month
+              <input id="diagnosticActiveMonths" type="number" min="1" max="12" step="1">
+            </label>
+            <label>Diagnostic duration
+              <input id="durationDiagnostic" type="number" min="1" max="12" step="1">
+            </label>
+            <label>Pilot duration
+              <input id="durationPilot" type="number" min="1" max="12" step="1">
+            </label>
+            <label>Pack duration
+              <input id="durationPack" type="number" min="1" max="12" step="1">
+            </label>
+            <label>Platform duration
+              <input id="durationPlatform" type="number" min="1" max="24" step="1">
+            </label>
+            <label>Target surplus
+              <input id="targetSurplus" type="number" step="1">
+            </label>
+          </div>
+        </div>
+
+        <div class="subpanel">
+          <h3>What the funnel implies</h3>
+          <div class="callout">
+            <div>
+              <span>Scheduled diagnostics</span>
+              <strong id="diagCount">-</strong>
+            </div>
+            <div>
+              <span>Expected pilots from diagnostics</span>
+              <strong id="expectedPilots">-</strong>
+            </div>
+            <div>
+              <span>Expected packs from pilots</span>
+              <strong id="expectedPacks">-</strong>
+            </div>
+            <div>
+              <span>Expected platforms from packs</span>
+              <strong id="expectedPlatforms">-</strong>
+            </div>
+          </div>
+          <p class="note" id="plainEnglish"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Full Cohort Revenue Math</h2>
+          <p class="note">This is the full expected value created by this year's diagnostic clients over each stage's full duration. It is different from revenue collected inside Sep 2026-Aug 2027.</p>
+        </div>
+      </div>
+      <div class="math-grid" aria-label="Full cohort revenue math">
+        <div class="math-item">
+          <span>Diagnostics</span>
+          <code id="diagnosticMath">-</code>
+          <strong id="diagnosticValue">-</strong>
+        </div>
+        <div class="math-item">
+          <span>Pilots</span>
+          <code id="pilotMath">-</code>
+          <strong id="pilotValue">-</strong>
+        </div>
+        <div class="math-item">
+          <span>Packs</span>
+          <code id="packMath">-</code>
+          <strong id="packValue">-</strong>
+        </div>
+        <div class="math-item">
+          <span>Platforms</span>
+          <code id="platformMath">-</code>
+          <strong id="platformValue">-</strong>
+        </div>
+        <div class="math-item math-total">
+          <span>Total cohort value</span>
+          <code id="totalCohortMath">-</code>
+          <strong id="totalCohortValue">-</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Monthly New Clients</h2>
+          <p class="note">Edit diagnostics if the cadence changes. Pilots, packs and platforms are generated from the conversion and timing assumptions above.</p>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table aria-label="Monthly assumptions">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Diagnostic</th>
+              <th>Pilot</th>
+              <th>Pack</th>
+              <th>Platform</th>
+              <th>Burn</th>
+              <th>Revenue</th>
+              <th>Cum. cost</th>
+              <th>Cum. revenue</th>
+              <th>Hole</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip"></div>
+
+  <script>
+    const months = ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
+
+    const presets = {
+      conservative: {
+        prices: { diagnostic: 0.5, pilot: 1.5, pack: 1.5, platform: 4 },
+        funnel: { diagnostic: 35, pilot: 50, pack: 50, platform: 30 },
+        timing: { diagnosticsPerMonth: 2, diagnosticActiveMonths: 6, diagnosticDuration: 1, pilotDuration: 2, packDuration: 6, platformDuration: 12 },
+        targetSurplus: 0,
+        monthly: {
+          diagnostic: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
+        }
+      },
+      aggressive: {
+        prices: { diagnostic: 3, pilot: 1, pack: 1, platform: 2 },
+        funnel: { diagnostic: 45, pilot: 55, pack: 55, platform: 35 },
+        timing: { diagnosticsPerMonth: 1, diagnosticActiveMonths: 6, diagnosticDuration: 1, pilotDuration: 2, packDuration: 3, platformDuration: 12 },
+        targetSurplus: 0,
+        monthly: {
+          diagnostic: [0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]
+        }
+      }
+    };
+
+    const ids = {
+      priceDiagnostic: ["prices", "diagnostic"],
+      pricePilot: ["prices", "pilot"],
+      pricePack: ["prices", "pack"],
+      pricePlatform: ["prices", "platform"],
+      convDiagnostic: ["funnel", "diagnostic"],
+      convPilot: ["funnel", "pilot"],
+      convPack: ["funnel", "pack"],
+      convPlatform: ["funnel", "platform"],
+      diagnosticsPerMonth: ["timing", "diagnosticsPerMonth"],
+      diagnosticActiveMonths: ["timing", "diagnosticActiveMonths"],
+      durationDiagnostic: ["timing", "diagnosticDuration"],
+      durationPilot: ["timing", "pilotDuration"],
+      durationPack: ["timing", "packDuration"],
+      durationPlatform: ["timing", "platformDuration"],
+      targetSurplus: ["targetSurplus"]
+    };
+
+    let state = JSON.parse(JSON.stringify(presets.conservative));
+    let activeScenario = "conservative";
+
+    function formatLakhs(value) {
+      const abs = Math.abs(value);
+      const sign = value < 0 ? "-" : "";
+      if (abs >= 100) return `${sign}₹${(abs / 100).toFixed(2)}Cr`;
+      return `${sign}₹${abs.toFixed(abs >= 10 ? 1 : 2)}L`;
+    }
+
+    function shortNumber(value) {
+      return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    }
+
+    function inputValue(id) {
+      return Number(document.getElementById(id).value || 0);
+    }
+
+    function readControls() {
+      Object.entries(ids).forEach(([id, path]) => {
+        if (path.length === 1) {
+          state[path[0]] = inputValue(id);
+        } else {
+          state[path[0]][path[1]] = inputValue(id);
+        }
+      });
+      months.forEach((_, i) => {
+        const el = document.getElementById(`diagnostic-${i}`);
+        if (el) state.monthly.diagnostic[i] = Number(el.value || 0);
+      });
+    }
+
+    function writeControls() {
+      Object.entries(ids).forEach(([id, path]) => {
+        const value = path.length === 1 ? state[path[0]] : state[path[0]][path[1]];
+        document.getElementById(id).value = value;
+      });
+    }
+
+    function applyDiagnosticCadence() {
+      const rampMonths = Math.max(0, Math.min(months.length, Math.round(state.timing.diagnosticActiveMonths)));
+      const monthlyDiagnostics = Math.max(0, state.timing.diagnosticsPerMonth);
+      state.monthly.diagnostic = months.map((_, i) => i < rampMonths ? 1 : monthlyDiagnostics);
+    }
+
+    function addWithin(values, index, amount) {
+      if (index >= 0 && index < values.length) values[index] += amount;
+    }
+
+    function generatedMonthly() {
+      const diagnostic = [...state.monthly.diagnostic];
+      const pilot = Array(months.length).fill(0);
+      const pack = Array(months.length).fill(0);
+      const platform = Array(months.length).fill(0);
+      const dMonths = Math.max(1, Math.round(state.timing.diagnosticDuration));
+      const pMonths = Math.max(1, Math.round(state.timing.pilotDuration));
+      const packMonths = Math.max(1, Math.round(state.timing.packDuration));
+      const pilotRate = state.funnel.pilot / 100;
+      const packRate = state.funnel.pack / 100;
+      const platformRate = state.funnel.platform / 100;
+
+      diagnostic.forEach((count, i) => {
+        const pilotCount = count * pilotRate;
+        const packCount = pilotCount * packRate;
+        const platformCount = packCount * platformRate;
+        addWithin(pilot, i + dMonths, pilotCount);
+        addWithin(pack, i + dMonths + pMonths, packCount);
+        addWithin(platform, i + dMonths + pMonths + packMonths, platformCount);
+      });
+
+      return { diagnostic, pilot, pack, platform };
+    }
+
+    function activeFixedTerm(starts, index, duration) {
+      let total = 0;
+      const term = Math.max(1, Math.round(duration));
+      starts.forEach((count, start) => {
+        if (index >= start && index < start + term) total += count;
+      });
+      return total;
+    }
+
+    function compute() {
+      const rows = [];
+      const monthly = generatedMonthly();
+      let cumCost = 0;
+      let cumRevenue = 0;
+      let hasDiagnostic = false;
+      let hasPack = false;
+
+      months.forEach((month, i) => {
+        const newDiagnostic = monthly.diagnostic[i];
+        const newPilot = monthly.pilot[i];
+        const newPack = monthly.pack[i];
+        const newPlatform = monthly.platform[i];
+
+        if (newDiagnostic > 0) hasDiagnostic = true;
+        if (newPack > 0) hasPack = true;
+
+        const activePilot = activeFixedTerm(monthly.pilot, i, state.timing.pilotDuration);
+        const activePack = activeFixedTerm(monthly.pack, i, state.timing.packDuration);
+        const activePlatform = activeFixedTerm(monthly.platform, i, state.timing.platformDuration);
+
+        const senior = hasDiagnostic ? 1.67 : 0.45;
+        const juniors = hasPack ? 1.5 : 0;
+        const burn = 1 + senior + juniors;
+        const revenue = (newDiagnostic * state.prices.diagnostic) +
+          (activePilot * state.prices.pilot) +
+          (activePack * state.prices.pack) +
+          (activePlatform * state.prices.platform);
+
+        cumCost += burn;
+        cumRevenue += revenue;
+
+        rows.push({
+          month,
+          newDiagnostic,
+          newPilot,
+          newPack,
+          newPlatform,
+          activePilot,
+          activePack,
+          activePlatform,
+          burn,
+          revenue,
+          cumCost,
+          cumRevenue,
+          hole: Math.max(0, cumCost - cumRevenue)
+        });
+      });
+      return rows;
+    }
+
+    function updateSummary(rows) {
+      const last = rows[rows.length - 1];
+      const result = last.cumRevenue - last.cumCost;
+      const diagCount = state.monthly.diagnostic.reduce((a, b) => a + b, 0);
+      const contacts = Math.ceil(diagCount / Math.max(state.funnel.diagnostic / 100, 0.01));
+      const expectedPilots = diagCount * state.funnel.pilot / 100;
+      const expectedPacks = expectedPilots * state.funnel.pack / 100;
+      const expectedPlatforms = expectedPacks * state.funnel.platform / 100;
+      const visiblePilots = rows.reduce((sum, r) => sum + r.newPilot, 0);
+      const visiblePacks = rows.reduce((sum, r) => sum + r.newPack, 0);
+      const visiblePlatforms = rows.reduce((sum, r) => sum + r.newPlatform, 0);
+      const packClientMonths = rows.reduce((sum, r) => sum + r.activePack, 0);
+      const diagnosticValue = diagCount * state.prices.diagnostic;
+      const pilotValue = expectedPilots * state.timing.pilotDuration * state.prices.pilot;
+      const fullPackValue = expectedPacks * state.prices.pack * state.timing.packDuration;
+      const platformValue = expectedPlatforms * state.timing.platformDuration * state.prices.platform;
+      const totalCohortValue = diagnosticValue + pilotValue + fullPackValue + platformValue;
+      const breakEven = rows.find(r => r.cumRevenue >= r.cumCost);
+
+      document.getElementById("totalRevenue").textContent = formatLakhs(last.cumRevenue);
+      document.getElementById("totalCost").textContent = formatLakhs(last.cumCost);
+      document.getElementById("yearResult").textContent = formatLakhs(result);
+      document.getElementById("yearResult").style.color = result >= 0 ? "var(--green)" : "var(--red)";
+      document.getElementById("breakEven").textContent = breakEven ? breakEven.month : "No";
+      document.getElementById("clientsTouched").textContent = shortNumber(diagCount);
+      document.getElementById("diagCount").textContent = shortNumber(diagCount);
+      document.getElementById("expectedPilots").textContent = shortNumber(expectedPilots);
+      document.getElementById("expectedPacks").textContent = shortNumber(expectedPacks);
+      document.getElementById("expectedPlatforms").textContent = shortNumber(expectedPlatforms);
+      document.getElementById("diagnosticMath").textContent = `${shortNumber(diagCount)} x ${formatLakhs(state.prices.diagnostic)}`;
+      document.getElementById("diagnosticValue").textContent = formatLakhs(diagnosticValue);
+      document.getElementById("pilotMath").textContent = `${shortNumber(diagCount)} x ${state.funnel.pilot}% x ${state.timing.pilotDuration} mo x ${formatLakhs(state.prices.pilot)}`;
+      document.getElementById("pilotValue").textContent = formatLakhs(pilotValue);
+      document.getElementById("packMath").textContent = `${shortNumber(diagCount)} x ${state.funnel.pilot}% x ${state.funnel.pack}% x ${state.timing.packDuration} mo x ${formatLakhs(state.prices.pack)}`;
+      document.getElementById("packValue").textContent = formatLakhs(fullPackValue);
+      document.getElementById("platformMath").textContent = `${shortNumber(diagCount)} x ${state.funnel.pilot}% x ${state.funnel.pack}% x ${state.funnel.platform}% x ${state.timing.platformDuration} mo x ${formatLakhs(state.prices.platform)}`;
+      document.getElementById("platformValue").textContent = formatLakhs(platformValue);
+      document.getElementById("totalCohortMath").textContent = `${formatLakhs(diagnosticValue)} + ${formatLakhs(pilotValue)} + ${formatLakhs(fullPackValue)} + ${formatLakhs(platformValue)}`;
+      document.getElementById("totalCohortValue").textContent = formatLakhs(totalCohortValue);
+
+      const seniorMonth = rows.find(r => r.newDiagnostic > 0)?.month || "not reached";
+      const packMonth = rows.find(r => r.newPack > 0)?.month || "not reached";
+      const verdict = result >= state.targetSurplus ? "covers the cost base" : "does not cover the cost base";
+      document.getElementById("plainEnglish").textContent =
+        `At these assumptions, the first diagnostic lands in ${seniorMonth}, the first pack lands in ${packMonth}, and the model ${verdict} in year one. ` +
+        `You touch ${shortNumber(diagCount)} unique diagnostic clients, which implies about ${contacts} university conversations. ` +
+        `This year visibly contains ${shortNumber(visiblePilots)} new pilots, ${shortNumber(visiblePacks)} new packs and ${shortNumber(visiblePlatforms)} new platforms. ` +
+        `The expected pack base is worth ${formatLakhs(fullPackValue)} across full pack terms, while ${shortNumber(packClientMonths)} pack-client-months are collected inside this year.`;
+    }
+
+    function updateTable(rows) {
+      const body = document.getElementById("monthlyRows");
+      body.innerHTML = rows.map((r, i) => `
+        <tr>
+          <td>${r.month}</td>
+          <td><input id="diagnostic-${i}" type="number" min="0" step="0.1" value="${state.monthly.diagnostic[i]}"></td>
+          <td>${shortNumber(r.newPilot)}</td>
+          <td>${shortNumber(r.newPack)}</td>
+          <td>${shortNumber(r.newPlatform)}</td>
+          <td>${formatLakhs(r.burn)}</td>
+          <td>${formatLakhs(r.revenue)}</td>
+          <td>${formatLakhs(r.cumCost)}</td>
+          <td>${formatLakhs(r.cumRevenue)}</td>
+          <td>${formatLakhs(r.hole)}</td>
+        </tr>
+      `).join("");
+
+      months.forEach((_, i) => {
+        document.getElementById(`diagnostic-${i}`).addEventListener("input", () => {
+          readControls();
+          render();
+        });
+      });
+    }
+
+    function drawChart(rows) {
+      const svg = document.getElementById("chart");
+      const width = 1120;
+      const height = 430;
+      const margin = { top: 24, right: 24, bottom: 50, left: 74 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const maxY = Math.max(...rows.flatMap(r => [r.cumCost, r.cumRevenue, r.hole]), 1) * 1.12;
+      const x = i => margin.left + (innerW * i / (rows.length - 1));
+      const y = v => margin.top + innerH - (v / maxY * innerH);
+      const yTicks = [0, .25, .5, .75, 1].map(t => maxY * t);
+      const line = (key) => rows.map((r, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(2)} ${y(r[key]).toFixed(2)}`).join(" ");
+
+      svg.innerHTML = `
+        <rect x="${margin.left}" y="${margin.top}" width="${innerW}" height="${innerH}" fill="#fff" stroke="var(--line)"></rect>
+        <g class="grid">
+          ${yTicks.map(t => `<line x1="${margin.left}" x2="${width - margin.right}" y1="${y(t)}" y2="${y(t)}"></line>`).join("")}
+        </g>
+        <g class="axis">
+          ${yTicks.map(t => `<text x="${margin.left - 12}" y="${y(t) + 4}" text-anchor="end">${formatLakhs(t)}</text>`).join("")}
+          ${rows.map((r, i) => `<text x="${x(i)}" y="${height - 18}" text-anchor="middle">${r.month}</text>`).join("")}
+          <text x="18" y="${margin.top + innerH / 2}" transform="rotate(-90 18 ${margin.top + innerH / 2})" text-anchor="middle">Cumulative amount</text>
+        </g>
+        <path class="line-cost" d="${line("cumCost")}"></path>
+        <path class="line-revenue" d="${line("cumRevenue")}"></path>
+        <path class="line-hole" d="${line("hole")}"></path>
+        ${rows.map((r, i) => `
+          <circle class="point hover-point" data-i="${i}" cx="${x(i)}" cy="${y(r.cumCost)}" r="5" fill="var(--orange)"></circle>
+          <circle class="point hover-point" data-i="${i}" cx="${x(i)}" cy="${y(r.cumRevenue)}" r="5" fill="var(--green)"></circle>
+        `).join("")}
+      `;
+
+      const tooltip = document.getElementById("tooltip");
+      svg.querySelectorAll(".hover-point").forEach(point => {
+        point.addEventListener("mousemove", event => {
+          const row = rows[Number(point.dataset.i)];
+          tooltip.style.opacity = 1;
+          tooltip.style.left = `${event.clientX + 12}px`;
+          tooltip.style.top = `${event.clientY + 12}px`;
+          tooltip.innerHTML = `<strong>${row.month}</strong><br>Revenue: ${formatLakhs(row.revenue)}<br>Burn: ${formatLakhs(row.burn)}<br>Cum revenue: ${formatLakhs(row.cumRevenue)}<br>Cum cost: ${formatLakhs(row.cumCost)}<br>Hole: ${formatLakhs(row.hole)}`;
+        });
+        point.addEventListener("mouseleave", () => {
+          tooltip.style.opacity = 0;
+        });
+      });
+    }
+
+    function render() {
+      const rows = compute();
+      updateSummary(rows);
+      updateTable(rows);
+      drawChart(rows);
+    }
+
+    function loadScenario(name) {
+      activeScenario = name;
+      state = JSON.parse(JSON.stringify(presets[name]));
+      document.getElementById("conservativeBtn").setAttribute("aria-pressed", name === "conservative");
+      document.getElementById("aggressiveBtn").setAttribute("aria-pressed", name === "aggressive");
+      writeControls();
+      render();
+    }
+
+    Object.keys(ids).forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        readControls();
+        if (id === "diagnosticsPerMonth" || id === "diagnosticActiveMonths") applyDiagnosticCadence();
+        render();
+      });
+    });
+
+    document.getElementById("conservativeBtn").addEventListener("click", () => loadScenario("conservative"));
+    document.getElementById("aggressiveBtn").addEventListener("click", () => loadScenario("aggressive"));
+
+    writeControls();
+    render();
+  </script>
+</body>
+</html>
